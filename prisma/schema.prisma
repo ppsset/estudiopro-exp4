@@ -1,0 +1,153 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum StandardTag {
+  NFPA
+  IEC
+  BS
+}
+
+enum ModuleType {
+  ESTIMATION_LOAD
+  PROTECTIVE_DEVICE_SETTING
+  SHORT_CIRCUIT
+  VOLTAGE_DROP
+  POWER_FACTOR_CORRECTION
+  POWER_QUALITY
+  CONDUCTOR_SIZING
+  RACEWAY_SIZING
+}
+
+model User {
+  id            String     @id @default(cuid())
+  name          String?
+  email         String?    @unique
+  emailVerified DateTime?
+  image         String?
+  role          Role       @default(USER)
+  accounts      Account[]
+  sessions      Session[]
+  bookmarks     Bookmark[]
+  projects      Project[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Project {
+  id           String      @id @default(cuid())
+  name         String
+  location     String?
+  client       String?
+  voltageLevel String?
+  systemType   String?
+  notes        String?
+  tags         String[]
+  userId       String
+  moduleRuns   ModuleRun[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ModuleRun {
+  id                String     @id @default(cuid())
+  projectId         String
+  moduleType        ModuleType
+  inputJson         Json
+  outputJson        Json
+  calculatedAt      DateTime   @default(now())
+  standardReference String?
+  version           String
+  isCurrent         Boolean    @default(false)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model NewsItem {
+  id          String      @id @default(cuid())
+  title       String
+  summary     String
+  source      String
+  sourceUrl   String
+  standardTag StandardTag
+  category    String
+  region      String?
+  imageUrl    String?
+  publishedAt DateTime
+  savedCount  Int         @default(0)
+  createdAt   DateTime    @default(now())
+  bookmarks   Bookmark[]
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  newsItemId String
+  createdAt DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  newsItem NewsItem @relation(fields: [newsItemId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, newsItemId])
+}
+
+model KnowledgeTopic {
+  id          String   @id @default(cuid())
+  title       String
+  category    String
+  summary     String
+  outline     String
+  keyTerms    String[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model RssSource {
+  id          String   @id @default(cuid())
+  name        String
+  url         String
+  standardTag StandardTag
+  isActive    Boolean  @default(true)
+  lastChecked DateTime?
+  createdAt   DateTime @default(now())
+}
